@@ -48,17 +48,30 @@ button:disabled{opacity:.5}button:focus-visible{outline:3px solid #a8dcc9;outlin
 (function () {
   "use strict";
   var CLUB = "https://escacs-club.eduardo-cano-vila.workers.dev/", MIDA = 2400, TROS = 660000;   // el lector treballa a 2.400 píxels: enviar-ne més no hi afegeix res
-  var $ = function (i) { return document.getElementById(i); }, H = /^#([\w-]{16})\.([\w-]{22})$/.exec(location.hash) || [], cua = [], ocupat = false, fetes = 0, url = "", pendent = null;
+  var $ = function (i) { return document.getElementById(i); }, H = /^#([\w-]{16})\.([\w-]{22})(?:\.([\w-]{20,90}))?$/.exec(location.hash) || [], PONT = H[3] ? "https://script.google.com/macros/s/" + H[3] + "/exec?op=club" : "", pont = null, cua = [], ocupat = false, fetes = 0, url = "", pendent = null;
   var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   "e4 e5 Cf3 Cc6 Ac4 Ac5 c3 Cf6 d3 d6 O-O O-O Te1 a6 Ab3 Aa7 h3 h6".split(" ").forEach(function (m, i, a) { if (i % 2) return; var d = document.createElement("div"); [i / 2 + 1, m, a[i + 1]].forEach(function (t, k) { var e = document.createElement(k ? "span" : "i"); e.textContent = t; d.appendChild(e); }); $("paper").appendChild(d); });
   function diu(t, x, lloc, be) { $("tit").textContent = t; $("txt").textContent = x; if (lloc) { $("lloc").lastChild.textContent = lloc; $("lloc").className = be ? "be" : ""; } }
   function obert(v, cam) { $("cam").disabled = $("gal").disabled = !v; if (cam) $("cam").textContent = cam; }
   function barra(x) { $("bar").hidden = x == null; if (x != null) { $("bar").firstChild.style.width = Math.round(x * 100) + "%"; $("bar").setAttribute("aria-valuenow", Math.round(x * 100)); } }
   function malament(t, codi) { var e = new Error(t); e.codi = codi; return e; }
+  // Una petició per un camí: null si no hi ha arribat (o el pont no ha pogut)
+  async function una(cos, perPont, ms) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms), j = null;
+    try { j = await (await fetch(perPont ? PONT : CLUB, { method: "POST", body: cos, signal: ctl.signal })).json(); } catch (e) { j = null; } finally { clearTimeout(t); }
+    return j && (j.pont || j.clau === false) ? null : j;
+  }
+  // Quin camí hi arriba: directe, i si en 4 segons no ha respost, també pel pont del club. Es queda el primer que respon
+  async function busca(cos) {
+    var dir = una(cos, false, 15000), j = await Promise.race([dir, espera(4000)]); if (j) { pont = false; return j; }
+    var rel = una(cos, true, 25000), a = await Promise.race([dir.then(function (x) { return x ? [x, false] : new Promise(function () {}); }), rel.then(function (x) { return x ? [x, true] : new Promise(function () {}); }), Promise.all([dir, rel]).then(function () { return espera(50).then(function () { return null; }); })]);
+    if (!a) return null; pont = a[1]; return a[0];
+  }
   async function crida(op, d, voltes) {
+    var cos = JSON.stringify(Object.assign({ op: op, sala: H[1] }, d || {}));
     for (var v = 0; ; v++) {
-      var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 45000), j = null;
-      try { j = await (await fetch(CLUB, { method: "POST", body: JSON.stringify(Object.assign({ op: op, sala: H[1] }, d || {})), signal: ctl.signal })).json(); } catch (e) { j = null; } finally { clearTimeout(t); }
+      var j = PONT && pont === null ? await busca(cos) : await una(cos, !!pont, pont ? (op === "foto-puja" ? 40000 : 15000) : 45000);
+      if (!j && PONT && pont !== null && v) pont = !pont;   // aquest camí ha fallat dos cops: l'altre
       if (j && j.ok) return j;
       if (j && j.codi !== "intern") throw malament(j.error || "Hi ha hagut un error.", j.codi);
       if (v >= (voltes == null ? 2 : voltes)) throw malament("No hi ha connexió amb el servidor.", "xarxa");
@@ -91,7 +104,7 @@ button:disabled{opacity:.5}button:focus-visible{outline:3px solid #a8dcc9;outlin
       } catch (e) { ocupat = false; barra(null); return falla(e); }
     }
     ocupat = false; barra(null); diu("Enviada. Mira l'ordinador.", "Si en tens més, fes la següent."); obert(true, "Fes la següent"); $("tit").focus({ preventScroll: true });
-    var id = pendent; for (var i = 0; i < 14 && pendent === id && !ocupat; i++) { await espera(1500); if (ocupat) return; try { if ((await crida("foto-mobil", {}, 0)).esperen.indexOf(id) < 0) return; } catch (e) { return; } }
+    var id = pendent; for (var i = 0, n = pont ? 6 : 14; i < n && pendent === id && !ocupat; i++) { await espera(pont ? 5000 : 1500); if (ocupat) return; try { if ((await crida("foto-mobil", {}, 0)).esperen.indexOf(id) < 0) return; } catch (e) { return; } }
     if (pendent === id && !ocupat) diu("Enviada, però l'ordinador no la recull", "Mira que hi tinguis oberta la pàgina de la foto. Quan hi tornis, arribarà sola.");
   }
   function falla(e) {
