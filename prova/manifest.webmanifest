@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "MateBase",
+  "short_name": "MateBase",
+  "description": "Prepara els teus rivals amb les partides de tot el club.",
+  "lang": "ca",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#f4f1ea",
+  "icons": [
+    { "src": "icones/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Fes la foto d'una planella", "short_name": "Planella", "url": "./?obre=foto", "icons": [{ "src": "icones/icona-192.png", "sizes": "192x192" }] },
+    { "name": "Busca un rival", "short_name": "Rival", "url": "./?obre=rival", "icons": [{ "src": "icones/icona-192.png", "sizes": "192x192" }] }
+  ]
+}
